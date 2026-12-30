@@ -7,7 +7,7 @@ function spelled(s) {
     const v = Object.keys(VI).join("|"), e = Object.keys(EN).join("|"), L = "(?<![\\p{L}\\p{M}])", R = "(?![\\p{L}\\p{M}])";
     return s
         .replace(new RegExp(`${L}(?:(${v}) trăm(?: (?:linh|lẻ) (${v})${R})?)?(?: ?(?:(mười)|(${v}) mươi)(?: (${v})${R})?)?${R}`, "gu"), (m, h, z, ten, t, u) => m.trim() ? `${m.startsWith(" ") ? " " : ""}${(VI[h] ?? 0) * 100 + (VI[z] ?? 0) + (ten ? 10 : (VI[t] ?? 0) * 10) + (VI[u] ?? 0)}` : m)
-        .replace(new RegExp(`\\b(?:(${e}) hundred(?: and)?)?(?:(?:^|\\s|\\b)(ten|eleven|twelve|\\w+teen|${Object.keys(EN).filter((k) => EN[k] >= 20).join("|")})(?:[- ](one|two|three|four|five|six|seven|eight|nine))?)?\\b`, "g"), (m, h, t, u) => (h || (t && EN[t])) ? `${(EN[h] ?? 0) * 100 + (EN[t] ?? 0) + (EN[u] ?? 0)}` : m);
+        .replace(new RegExp(`\\b(?:(${e}) hundred(?: and)?)?(?:(?:^|\\s|\\b)(ten|eleven|twelve|\\w+teen|${Object.keys(EN).filter((k) => EN[k] >= 20).join("|")})(?:[- ](one|two|three|four|five|six|seven|eight|nine))?)?\\b`, "g"), (m, h, t, u) => (h || (t && EN[t])) ? `${/^\s/.test(m) ? " " : ""}${(EN[h] ?? 0) * 100 + (EN[t] ?? 0) + (EN[u] ?? 0)}` : m);
 }
 export function numbers(s) {
     const x = spelled(s.normalize("NFC").toLowerCase()).replace(/(\d)\s?(?:độ|°)\s?(\d)(?!\d)/g, "$1.$2").replace(/(\d)( \p{L}+)? rưỡi/gu, "$1.5").replace(/(\d),(?=\d)/g, "$1.").replace(/(\d) (?:phẩy|point) (?=\d)/g, "$1.");
@@ -42,7 +42,7 @@ export function alike(a, b) {
 export const cutShort = (a, b) => { const x = words(a).length, y = words(b).length; return y >= 6 && x < y * 0.7; };
 const plain = (s) => s.toLowerCase().replace(/đ/g, "d").normalize("NFD").replace(/\p{M}/gu, "");
 const VN = /^(ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnpqrstvx])?[aeiouy]{1,3}(ch|ng|nh|[cmnpt])?$/;
-const DRUG = /(cill?in|mycin|micin|oxacin|^cef\w+|^sulf\w+|azole|idine|olol|pril|sartan|statin|mab|vir|semide|thiazide|sone|solone|sonide|xone|profen|phen|cetamol|terol|tropium|lukast|caine|zepam|zolam|barbital|toin|azine|amine|epine|racetam|parin|formin|setron|peridone|cyclin|penem|bactam|epinephrine|adrenaline|insulin|aspirin|codeine|morphine|tylenol|augmentin|ventolin|motrin|advil|zyrtec|benadryl)$/;
+const DRUG = /(cill?in|mycin|micin|oxacin|^cef\w+|^sulf\w+|azole|idine|olol|pril|sartan|statin|mab|vir|semide|thiazide|sone|solone|sonide|xone|profen|phen|cetamol|butamol|oresol|terol|tropium|lukast|caine|zepam|zolam|barbital|toin|azine|amine|epine|racetam|parin|formin|setron|peridone|cyclin|penem|bactam|epinephrine|adrenaline|insulin|aspirin|codeine|morphine|tylenol|augmentin|ventolin|motrin|advil|zyrtec|benadryl)$/;
 const UNIT = /^(mi[lc]+i?|micro|mini|kilo|centi|deci)?(gram+e?s?|gam|lit|lit(er|re)s?|met|met(er|re)s?|calo)$/;
 // Từ trông như tên thuốc: từ không phải âm tiết tiếng Việt, hoặc có đuôi tên thuốc.
 export function drugs(s, lang) {
@@ -70,4 +70,58 @@ export function oddDrug(src, other, lang) {
         return [bad, (real.length ? real : heard).find((w) => !said.includes(w)) ?? ""];
     const lost = real.find((w) => far(w, src) > loose(w)); // bên kia nghe ra một thuốc mà bản dịch không có
     return lost ? [lost, ""] : null;
+}
+
+// ---------- so bản dịch với lần nghe thứ hai (khác ngôn ngữ) ----------
+const GOI = [[/\bacetaminophen\b/gi, "paracetamol"], [/\balbuterol\b/gi, "salbutamol"], [/\bepinephrine?\b/gi, "adrenaline"], [/\bnorepinephrine?\b/gi, "noradrenaline"]]; // hai tên của cùng một thuốc
+const cung = (s) => GOI.reduce((x, [a, b]) => x.replace(a, b), s);
+const THUONG = new Set(["examine", "reexamine", "april", "magazine", "famine", "cholesterol"]); // từ thường có đuôi giống tên thuốc
+export const thuoc = (s) => words(cung(s)).map(plain).filter((w) => w.length >= 5 && DRUG.test(w) && !THUONG.has(w));
+const CHU = {
+    ...EN, ...VI, once: 1, twice: 2, thrice: 3, first: 1, second: 2, third: 3, fourth: 4, fifth: 5, couple: 2, both: 2, đôi: 2, cả: 2, nhất: 1, nhì: 2, week: 7, weekly: 7, tuần: 7,
+    january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
+};
+// Bỏ số dính liền chữ (SpO2, B12) và dấu ngăn hàng nghìn (1,000 hay 1.000).
+const gon = (s) => spelled(s.normalize("NFC").toLowerCase().replace(/(\d{1,2}):00(?!\d)/g, "$1 ").replace(/\p{L}+-?\d+/gu, " ")).replace(/(\d\s?(?:độ|°))\s?(\d) (?=(?:ngày|lần|tuổi|tháng|hôm|giờ|tiếng)(?! hôm))/gu, "$1, $2 ").replace(/(?<![\d.,])([1-9]\d{0,2})[.,](\d{3})(?![.,]?\d)/g, "$1$2").replace(/(\d)\s?(?:độ|°)\s(một|mốt|hai|ba|bốn|tư|năm|lăm|sáu|bảy|tám|chín)(?![\p{L}\p{M}])(?! (?:ngày|lần|tuổi|tháng|hôm|giờ|tiếng))/giu, (_, d, w) => `${d}.${VI[w.toLowerCase()]}`).replace(/(\d) (?:\p{L}+ )?and a half/giu, "$1.5");
+// Mọi con số có thể đã được nói trong câu, kể cả viết bằng chữ.
+function coThe(s) {
+    const x = new Set([1, ...numbers(s)]);
+    for (const w of words(s)) { if (w in CHU) x.add(CHU[w]); if (/^(nửa|rưỡi|half)$/.test(w)) [.5, 30, 6].forEach((v) => x.add(v)); }
+    for (const [, a] of s.matchAll(/(\d{1,2})\s?(?:giờ|h\b|:\d\d)/giu)) if (+a > 12) x.add(a - 12); // 15 giờ là 3 PM
+    for (const [, a] of s.matchAll(/(\d{1,2})(?::\d\d)?\s?(?:p\.?m\b|giờ (?:chiều|tối))/giu)) if (+a < 12) x.add(+a + 12);
+    return x;
+}
+// out: bản dịch tới lúc này, tai: lời của lần nghe thứ hai, het: bản dịch đã ra hết.
+export function lech(out, tai, from, to, het) {
+    const o = gon(het ? out : out.replace(/[\d.,]+\s*$/, "")), t = gon(tai), O = numbers(o), T = numbers(t), okT = coThe(t), okO = coThe(o);
+    const quen = (l) => l === "vi" || l === "en", bo = (v, l) => v < 10 && v % 1 === 0 && !quen(l); // ngôn ngữ khác: số nhỏ có khi viết bằng chữ
+    const la = O.find((v) => !okT.has(v) && !bo(v, from));
+    if (la !== undefined) return { v: [T.filter((v) => !O.includes(v)).slice(0, 1), [la]] };
+    if (het) { const mat = T.find((v) => !okO.has(v) && !bo(v, to)); if (mat !== undefined) return { v: [[mat], []] }; }
+    const flat = (s) => plain(cung(s)).replace(/[^a-z]/g, ""), D = thuoc(out), H = thuoc(tai);
+    const la2 = (w, ds, s) => near(w, flat(s), true) > (ds.length ? 1 : Math.max(1, Math.floor(w.length * .34))) && !ds.some((v) => near(spell(w), spell(v), false) <= 1);
+    const x = D.find((w) => la2(w, H, tai)); if (x) return { ten: true, v: [H.find((w) => !D.includes(w)) ?? x, H.length ? x : ""] };
+    if (het) { const y = H.find((w) => la2(w, D, out)); if (y) return { ten: true, v: [y, D.find((w) => !H.includes(w)) ?? ""] }; }
+    return null;
+}
+
+// Lần nghe thứ hai có khi bỏ sót mấy chữ cuối câu. Trả về phần đuôi có trong lời của phiên dịch mà lần hai không có, hoặc "".
+export function sot(src, tai) {
+    const g = (s) => s.trim().split(/\s+/).filter(Boolean), k = (w) => plain(w.toLowerCase()).replace(/[^\p{L}\d]/gu, "");
+    const a = g(src), b = g(tai), z = k(b.at(-1) ?? "");
+    if (b.length < 3 || !z || a.length <= b.length) return "";
+    for (let i = Math.min(a.length - 1, b.length + 2); i >= Math.max(1, b.length - 4); i--) if (k(a[i]) === z) return i < a.length - 1 && a.length - 1 - i <= 6 && alike(a.slice(0, i + 1).join(" "), tai) >= .7 ? a.slice(i + 1).join(" ") : "";
+    return "";
+}
+
+// Hai bên nghe cùng một thứ tiếng có ra cùng một câu không? Bỏ qua khác biệt về cách viết số và đơn vị.
+const DON_VI = [[/milli?lit(?:er|re)s?|mi ?li ?lít|mililit/gu, "ml"], [/milligrams?|mi ?li ?gam/gu, "mg"], [/kilograms?|kilos?|k[ií] ?lô(?: ?gam)?|cân(?= nặng)|(?<= )k[ýí](?= )/gu, "kg"], [/phần trăm|percent|%/gu, " "]];
+const chuan = (s) => words(DON_VI.reduce((x, [a, b]) => x.replace(a, b), spelled(s.normalize("NFC").toLowerCase()).replace(/(\d)[,.](?=\d)/g, "$1 ").replace(/(\d)(?=\p{L})/gu, "$1 "))).map((w) => String(VI[w] ?? EN[w] ?? w));
+const chung = (a, b) => { let p = new Array(b.length + 1).fill(0); for (const u of a) { const c = [0]; b.forEach((v, j) => c.push(u === v ? p[j] + 1 : Math.max(p[j + 1], c[j]))); p = c; } return p[b.length]; };
+export function khac(src, tai, het) {
+    const d = sot(src, tai), a = chuan(d ? src.trim().slice(0, -d.length) : src), b = chuan(tai);
+    if (!het) a.pop(); // chữ cuối có khi mới về một nửa
+    if (a.length < 4) return false;
+    const m = a.length - chung(a, b.slice(0, a.length + 1)), r = m / a.length;
+    return (m >= 2 && r > .1) || r > .25 || (!!het && b.length - chung(a, b) >= 3);
 }
