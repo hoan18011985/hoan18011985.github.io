@@ -76,7 +76,7 @@ dialog label small{display:block;font-weight:400;font-size:14px;color:var(--dim)
 .f::placeholder{color:var(--dim)}
 .ck{display:grid!important;grid-template-columns:28px 1fr;gap:2px 10px}
 .ck input{width:24px;height:24px;margin:0;accent-color:var(--glow)}.ck small{grid-column:2}
-dialog a,#xoa{color:var(--glow)}#xoa{text-decoration:underline;min-height:44px;padding:0 6px}#khoaC{margin:0;font-weight:600}.nho{margin:6px 0 0;font-size:14px;line-height:1.45;color:var(--dim)}#luu{margin-top:8px;width:100%;background:var(--ink);color:var(--bg);font-weight:600;min-height:48px}#luu:disabled{opacity:.6}
+dialog a,#xoa{color:var(--glow)}#xoa{text-decoration:underline;min-height:44px;padding:0 6px}#khoaC{margin:0;font-weight:600}.nho{margin:6px 0 0;font-size:14px;line-height:1.45;color:var(--dim)}#luu{margin-top:8px;width:100%;background:var(--ink);color:var(--bg);font-weight:600;min-height:48px}#luu:disabled{opacity:.6}#cu{margin-top:8px;width:100%;min-height:44px;color:var(--glow);text-decoration:underline}#khoaS{color:var(--ink)}#ten{position:absolute;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
 #try{margin-top:22px;width:100%;background:#06343d;font-weight:600;min-height:50px}
 #ok{margin-top:10px;width:100%;background:var(--glow);color:var(--bg);font-weight:600;min-height:50px}
 </style>
@@ -98,7 +98,7 @@ dialog a,#xoa{color:var(--glow)}#xoa{text-decoration:underline;min-height:44px;p
 
 <dialog id="set" aria-labelledby="setT">
   <h2 id="setT" tabindex="-1" autofocus style="outline:0">Cài đặt</h2>
-  <div id="khoaB"><label for="khoa">Khóa Google miễn phí<small>Bấm <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">lấy khóa</a>, đăng nhập Gmail, chọn Create API key, chép rồi dán vào đây. Khóa chỉ lưu trên máy này và chỉ gửi cho Google.</small></label><input class="f" id="khoa" type="password" autocomplete="off" placeholder="Dán khóa vào đây"><button id="luu">Lưu khóa</button></div>
+  <form id="khoaB" autocomplete="on"><label for="khoa">Khóa Google miễn phí<small>Bấm <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">lấy khóa</a>, đăng nhập Gmail, chọn Create API key, chép rồi dán vào đây. Khóa chỉ lưu trên máy này và chỉ gửi cho Google.</small></label><input id="ten" name="username" type="text" autocomplete="username" value="Khóa Google" readonly tabindex="-1" aria-hidden="true"><input class="f" id="khoa" name="password" type="password" autocomplete="current-password" placeholder="Dán khóa vào đây"><button id="luu" type="submit">Lưu khóa</button><button id="cu" type="button" hidden>Thử lại khóa đã lưu</button><p class="nho" id="khoaS" role="status" hidden></p><p class="nho">Nếu iPhone hỏi có lưu mật khẩu không, chọn Lưu. Lần sau lỡ mất khóa thì chạm vào ô này để điền lại, khỏi phải lấy khóa.</p></form>
   <p id="khoaC" hidden>Khóa Google: đã lưu trên máy này. <button id="xoa">Xóa khóa</button></p>
   <p class="nho">Âm thanh được gửi tới Google để dịch. Với bậc miễn phí, Google được dùng nội dung này để cải thiện sản phẩm, nên đừng nói tên hay thông tin định danh của bệnh nhân.</p>
   <label for="notes">Bối cảnh và từ riêng<small>Giúp dịch đúng tên thuốc, tên người, thuật ngữ. Không ghi thông tin định danh bệnh nhân.</small></label><textarea class="f" id="notes" rows="3" maxlength="2000" placeholder="Ví dụ: khám nhi, hỏi bệnh sử. Augmentin, Ventolin, bệnh viện Nhi đồng."></textarea>
@@ -111,6 +111,6 @@ dialog a,#xoa{color:var(--glow)}#xoa{text-decoration:underline;min-height:44px;p
 </dialog>
 
 <script src="mp3.js" async></script>
-<script src="app.js?v=2" defer></script>
+<script src="app.js?v=3" defer></script>
 </body>
 </html>

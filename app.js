@@ -216,9 +216,9 @@ function wav(x){ // dùng khi bộ nén chưa tải xong
 // ---------- dịch ----------
 const ERR={bad_key:'Google không nhận khóa này. Hãy dán khóa khác.',rate_limited:'Đã chạm giới hạn miễn phí của Google. Chờ một phút, rồi bấm vào đây để dịch lại.',upstream_error:'Chưa dịch được. Kiểm tra mạng, rồi bấm vào đây để dịch lại.'};
 let warmAt=0;
-const BAN='2'; // phải trùng với tệp ban.txt và mọi chỗ ghi ?v=
+const BAN='3'; // phải trùng với tệp ban.txt và mọi chỗ ghi ?v=
 let moi='', awayAt=Date.now(), dm=null; // dm: phần gọi Google
-const dmP=import('./dich.js?v=2').then(m=>dm=m);dmP.catch(noop);
+const dmP=import('./dich.js?v=3').then(m=>dm=m);dmP.catch(noop);
 const warm=()=>{if(khoa&&Date.now()-warmAt>20000){warmAt=Date.now();dm?.warm(khoa)}};
 const banMoi=()=>fetch('ban.txt?'+Date.now(),{cache:'no-store'}).then(async r=>{if(r.ok){moi=(await r.text()).trim().slice(0,9);renew()}}).catch(noop);
 // Có bản mới thì tự tải lại khi đang nghỉ, mỗi bản chỉ thử một lần.
@@ -318,21 +318,32 @@ async function voiceOut(text,lang,n,ready){
 // - phiên không báo hết lượt mà gửi im lặng mãi, nên phải tự nhận ra lúc bản dịch đã đọc xong.
 const LIVE='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
 const lv={why:'',s:[],tai:null,t0:0,fail:0,hong:0,u:null,busy:false,nodes:[],im:0};
-let so=null;import('./so.js?v=2').then(m=>so=m).catch(noop);
+let so=null;import('./so.js?v=3').then(m=>so=m).catch(noop);
 let toc='', dut=0; // đo thời gian từ lúc dứt lời tới lúc loa phát
 function kip(cach){if(!dut)return;toc=`Lần gần nhất: loa phát sau ${((performance.now()-dut)/1000).toFixed(1).replace('.',',')} giây kể từ lúc dứt lời (${cach}).`;dut=0}
 function liveNote(){
-  $('khoaB').hidden=!!khoa;$('khoaC').hidden=!khoa;$('tocS').textContent=[toc,lv.why&&`Dịch trong lúc nói chưa nối được: ${lv.why}`].filter(Boolean).join(' ');$('tocS').hidden=!$('tocS').textContent;
+  $('khoaB').hidden=!!khoa;$('cu').hidden=!!khoa||!store.get('pd.khoa');$('khoaC').hidden=!khoa;$('tocS').textContent=[toc,lv.why&&`Dịch trong lúc nói chưa nối được: ${lv.why}`].filter(Boolean).join(' ');$('tocS').hidden=!$('tocS').textContent;
   $('liveS').textContent='Câu có con số hay tên thuốc được hai mô hình nghe riêng. Hai bên lệch nhau thì app dịch lại hoặc nhắc nói lại.';
 }
-function keyBad(){khoa='';store.set('pd.khoa','');stop(ERR.bad_key);settings()}
+// Google từ chối khóa có khi chỉ là trục trặc nhất thời. Phải hỏi lại rồi mới kết luận, và không tự xóa khóa đã lưu.
+let hoiKhoa=false;
+async function keyBad(){
+  if(hoiKhoa||!khoa)return;hoiKhoa=true;stop('Đang hỏi lại Google về khóa…');
+  const k=khoa,e=await dmP.then(m=>m.thuKhoa(k)).catch(()=>'busy');hoiKhoa=false;if(khoa!==k)return;
+  if(e!=='bad_key'&&e!=='wait'){lv.fail=0;note(e?'Chưa nối được Google. Khóa vẫn còn lưu, chờ một chút rồi bấm nút tròn.':'Google vừa trục trặc. Khóa vẫn dùng được, hãy bấm nút tròn lại.');return draw()}
+  khoa='';bao('Google không nhận khóa đang lưu. Thử lại khóa đó, hoặc dán khóa khác.');settings();draw();
+}
+const bao=x=>{$('khoaS').textContent=x;$('khoaS').hidden=!x};
+$('cu').onclick=()=>{$('khoa').value=store.get('pd.khoa')||'';$('luu').click()};
 $('xoa').onclick=()=>{khoa='';store.set('pd.khoa','');if(on)stop();hang();liveNote();draw()};
-$('luu').onclick=async()=>{
+$('khoaB').onsubmit=async v=>{
+  v.preventDefault();
   const k=$('khoa').value.trim(),b=$('luu');if(!k)return $('khoa').focus();
   b.disabled=true;b.textContent='Đang kiểm tra khóa…';
   const e=/^[\w.-]{20,200}$/.test(k)?await dmP.then(m=>m.thuKhoa(k)).catch(()=>'busy'):'bad_key';b.disabled=false;
   if(e){b.textContent={bad_key:'Khóa chưa đúng, dán lại rồi bấm',wait:'Khóa mới cần chờ 1 phút, rồi bấm lại'}[e]||'Chưa nối được Google, bấm để thử lại';return}
-  khoa=k;store.set('pd.khoa',k);$('khoa').value='';b.textContent='Lưu khóa';lv.why='';lv.fail=0;liveNote();draw();warm();
+  khoa=k;store.set('pd.khoa',k);const giu=store.get('pd.khoa')===k;bao('');navigator.storage?.persist?.().catch(noop);$('khoa').value='';b.textContent='Lưu khóa';lv.why='';lv.fail=0;liveNote();draw();warm();
+  if(!giu)note('Safari không cho lưu khóa. Hãy thoát chế độ Riêng tư, hoặc tắt Chặn tất cả cookie trong cài đặt Safari.');
 };
 function noi(setup,nhan,dong){ // mở một phiên; tin gửi trước khi phiên sẵn sàng thì xếp hàng
   const w=new WebSocket(LIVE+encodeURIComponent(khoa)),s={w,ok:false,q:[]};w.binaryType='arraybuffer';
