@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Phiên dịch trực tiếp</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="Phiên dịch">
+<!-- Trang chỉ được nói chuyện với Google, nên khóa và âm thanh không thể gửi đi nơi khác. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob:; worker-src blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'">
+<link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin>
+<meta name="theme-color" content="#06343d">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#06343d;--ink:#ffe9d1;--dim:#a9c6c8;--glow:#ffd09a;--hot:#ff4f30;--hoti:#1f0600;--field:#0c4853}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,"Noto Sans",sans-serif;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:14px;padding:0}
+:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:6px;padding:8px 8px 8px 16px;flex:none}
+header select{appearance:none;border:0;background:var(--field);border-radius:14px;min-height:44px;padding:0 14px;font-weight:600;flex:0 1 auto;text-overflow:ellipsis}
+header span{color:var(--dim);flex:none}
+header .ico:first-of-type{margin-left:auto}
+.ico{width:44px;display:grid;place-items:center;flex:none}
+.ico:hover{background:var(--field)}
+option{color:#06343d;background:#fff}
+#note{display:flex;gap:12px;align-items:center;margin:4px 16px 0;padding:10px 6px 10px 16px;border-radius:14px;background:var(--hot);color:var(--hoti);font-size:15px;line-height:1.4;flex:none}
+#note p{margin:0;flex:1}#note button{font-weight:600;padding:0 12px}
+
+#log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;padding:12px 20px 4px;width:min(760px,100%);margin:0 auto;scrollbar-width:none}
+#hello[hidden]+.turn{margin-top:auto}
+#hello{margin:auto 0}
+#hello h1{font-size:clamp(30px,8.500vw,46px);line-height:1.15;font-weight:600;margin:0 0 14px;text-wrap:balance}
+#hello p{margin:0;color:var(--dim);font-size:17px;max-width:44ch}
+.turn{flex:none;display:block;width:100%;text-align:start;padding:10px 0;min-height:0;border-radius:8px}
+.turn small{display:block;font-size:15px;line-height:1.45;color:var(--dim)}
+.turn b{display:block;font-weight:500;font-size:18px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.turn em{display:block;margin-top:8px;padding:8px 12px;border-radius:12px;background:var(--glow);color:var(--bg);font-style:normal;font-weight:500;font-size:15px;line-height:1.4}
+.turn.tam b{opacity:.55}
+.turn:last-child b{font-size:clamp(24px,6.400vw,34px);line-height:1.28;font-weight:600}
+.turn:last-child b.long{font-size:clamp(19px,5vw,25px);line-height:1.38}
+
+footer{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;justify-items:center;padding:6px 16px 14px;width:min(520px,100%);margin:0 auto}
+#state{grid-column:1/-1;margin:14px 0 0;font-weight:600;font-size:17px;text-align:center;line-height:1.35}
+#state small{display:block;font-weight:400;font-size:14px;color:var(--dim);min-height:20px}
+.side{width:56px;height:56px;border-radius:50%;background:var(--field);display:grid;place-items:center}
+.side[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+/* Quả cầu: lớn lên theo tiếng nói, đổi nhịp theo việc đang làm */
+#orb{--lv:0;width:148px;height:148px;border-radius:50%;display:grid;place-items:center;position:relative;color:var(--bg);isolation:isolate;touch-action:manipulation}
+#orb i{position:absolute;inset:14px;border-radius:50%;background:var(--glow);z-index:-1;transform:scale(calc(1 + var(--lv)*.12));transition:transform .09s linear,background-color .3s}
+#orb i+i{inset:4px;opacity:.2;transform:scale(calc(1 + var(--lv)*.18));z-index:-2}
+#orb svg{width:46px;height:46px}
+body[data-s=listen] #orb i+i{animation:br 3s ease-in-out infinite}
+body[data-s=hear] #orb i{background:#fff}
+body[data-s=wait] #orb i,body[data-s=link] #orb i{animation:br .8s ease-in-out infinite alternate}
+body[data-s=speak] #orb i{background:var(--hot)}body[data-s=speak] #orb{color:var(--hoti)}
+body[data-s=mute] #orb i{background:var(--dim)}
+@keyframes br{50%{opacity:.35}to{opacity:.9}}
+body[data-s=listen] #orb i+i{opacity:.2}
+@media(max-height:560px){#orb{width:104px;height:104px}#state small{display:none}}
+@media(prefers-reduced-motion:reduce){#orb i{animation:none!important;transition:none}}
+
+dialog{border:0;border-radius:22px;background:#0a3f49;color:var(--ink);width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:22px;overflow-y:auto}
+dialog::backdrop{background:#021b20c0}
+dialog h2{margin:0 0 6px;font-size:22px;line-height:1.2;font-weight:600}
+dialog label{display:block;font-weight:600;margin-top:18px}
+dialog label small{display:block;font-weight:400;font-size:14px;color:var(--dim);margin:2px 0 6px}
+.f{display:block;width:100%;border:0;border-radius:14px;background:#06343d;padding:11px 14px;min-height:46px;resize:vertical}
+.f::placeholder{color:var(--dim)}
+.ck{display:grid!important;grid-template-columns:28px 1fr;gap:2px 10px}
+.ck input{width:24px;height:24px;margin:0;accent-color:var(--glow)}.ck small{grid-column:2}
+dialog a,#xoa{color:var(--glow)}#xoa{text-decoration:underline;min-height:44px;padding:0 6px}#khoaC{margin:0;font-weight:600}.nho{margin:6px 0 0;font-size:14px;line-height:1.45;color:var(--dim)}#luu{margin-top:8px;width:100%;background:var(--ink);color:var(--bg);font-weight:600;min-height:48px}#luu:disabled{opacity:.6}
+#try{margin-top:22px;width:100%;background:#06343d;font-weight:600;min-height:50px}
+#ok{margin-top:10px;width:100%;background:var(--glow);color:var(--bg);font-weight:600;min-height:50px}
+</style>
+</head>
+<body data-s="off">
+<header>
+  <select id="a" aria-label="Ngôn ngữ thứ nhất"></select><span aria-hidden="true">⇄</span><select id="b" aria-label="Ngôn ngữ thứ hai"></select>
+  <button class="ico" id="copy" aria-label="Chép hội thoại" title="Chép hội thoại"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.500A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.500v8A1.5 1.5 0 0 0 5.5 15"/></svg></button>
+  <button class="ico" id="gear" aria-label="Cài đặt" title="Cài đặt"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
+</header>
+<div id="note" role="alert" hidden><p></p><button>Đóng</button></div>
+<div id="log" aria-live="polite"><div id="hello"><h1>Phiên dịch<br>hai chiều</h1><p id="how"></p></div></div>
+<footer>
+  <button class="side" id="mute" aria-label="Tạm tắt micro" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M9 5.500a3 3 0 0 1 6 0V11M9 9v2a3 3 0 0 0 4.5 2.600M5.5 11a6.5 6.5 0 0 0 10.5 5.100M18.5 11c0 .8-.1 1.5-.4 2.200M12 17.500V21M4 3l16 18"/></svg></button>
+  <button id="orb" style="grid-column:2"><i></i><i></i><span></span></button>
+  <button class="side" id="end" aria-label="Kết thúc" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <p id="state" role="status"></p>
+</footer>
+
+<dialog id="set" aria-labelledby="setT">
+  <h2 id="setT" tabindex="-1" autofocus style="outline:0">Cài đặt</h2>
+  <div id="khoaB"><label for="khoa">Khóa Google miễn phí<small>Bấm <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">lấy khóa</a>, đăng nhập Gmail, chọn Create API key, chép rồi dán vào đây. Khóa chỉ lưu trên máy này và chỉ gửi cho Google.</small></label><input class="f" id="khoa" type="password" autocomplete="off" placeholder="Dán khóa vào đây"><button id="luu">Lưu khóa</button></div>
+  <p id="khoaC" hidden>Khóa Google: đã lưu trên máy này. <button id="xoa">Xóa khóa</button></p>
+  <p class="nho">Âm thanh được gửi tới Google để dịch. Với bậc miễn phí, Google được dùng nội dung này để cải thiện sản phẩm, nên đừng nói tên hay thông tin định danh của bệnh nhân.</p>
+  <label for="notes">Bối cảnh và từ riêng<small>Giúp dịch đúng tên thuốc, tên người, thuật ngữ. Không ghi thông tin định danh bệnh nhân.</small></label><textarea class="f" id="notes" rows="3" maxlength="2000" placeholder="Ví dụ: khám nhi, hỏi bệnh sử. Augmentin, Ventolin, bệnh viện Nhi đồng."></textarea>
+  <label class="ck"><input type="checkbox" id="slow">Đọc chậm</label>
+  <label class="ck"><input type="checkbox" id="patient">Chờ lâu hơn trước khi dịch<small>Dành cho người hay ngừng giữa câu.</small></label>
+  <label class="ck"><input type="checkbox" id="live">Dịch ngay trong lúc đang nói<small id="liveS"></small></label>
+  <p class="nho" id="tocS" hidden></p>
+  <button id="try">Thử loa</button>
+  <button id="ok">Xong</button>
+</dialog>
+
+<script src="mp3.js" async></script>
+<script src="app.js?v=1" defer></script>
+</body>
+</html>
