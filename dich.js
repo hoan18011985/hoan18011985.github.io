@@ -1,7 +1,7 @@
 // Gọi thẳng Google từ trình duyệt bằng khóa của người dùng. Không có máy chủ ở giữa.
 // Mỗi câu nói được hai mô hình nghe cùng lúc và độc lập. Lần nghe thứ hai dùng để bắt câu bịa, câu thiếu, sai con số, sai tên thuốc.
-import { HAS_NUM, NOTHING, agree, alike, cutShort, numbers, oddDrug } from "./so.js?v=3";
-import { DRUGS, LANG, NUM_VI, TERMS, THUOC_NGHE } from "./y-khoa.js?v=3";
+import { HAS_NUM, NOTHING, agree, alike, cutShort, numbers, oddDrug } from "./so.js?v=4";
+import { DRUGS, LANG, NUM_VI, TERMS, THUOC_NGHE } from "./y-khoa.js?v=4";
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
 const MAIN = "gemini-3.5-flash-lite", SECOND = "gemini-3.1-flash-lite";

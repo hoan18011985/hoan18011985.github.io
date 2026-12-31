@@ -142,7 +142,7 @@ function to16(x,sr){
 }
 function frame(raw,c){
   if(!live||c!==ctx||speaking)return;
-  if(!heardAt){heardAt=performance.now();opening=false;draw()}
+  if(!heardAt){heardAt=performance.now();opening=false;if(moLai){toc=toc.replace(/ Micro nghe lại.*$/,'')+` Micro nghe lại sau ${giay(heardAt-moLai+60)} giây.`;moLai=0}draw()}
   const x=to16(raw,c.sampleRate),d=x.length/16000;if(!d)return;
   let s=0;for(const v of x){const h=E.hp=.96*(E.hp+v-E.px);E.px=v;s+=h*h}
   const r=inLv=Math.sqrt(s/x.length);if(r>1e-6)sound=true;
@@ -171,7 +171,7 @@ function frame(raw,c){
 // Phải im bao lâu mới coi là nói xong. Khi dịch trực tiếp, bản chép lời cho biết câu đã trọn ý (có dấu chấm) hay người nói mới dừng lấy hơi.
 const cho=()=>{
   const u=E.lv&&lv.u;if(cfg.patient)return 1.7;if(!E.lv)return E.t>20?.3:E.t>10?.5:.9;
-  const x=u&&u.xong&&u.tai.trim();if(x)return /[.!?。！？…]["'”’)]*$/.test(x)?(E.t>4||risky(u)?.75:.55):1.3; // câu dài hay có chỗ ngừng lấy hơi
+  const x=u&&u.xong&&u.tai.trim();if(x)return /[.!?。！？…]["'”’)]*$/.test(x)?(E.t>5?.75:risky(u)?.6:.45):1.3; // câu dài hay có chỗ ngừng lấy hơi
   return lv.tai?.ok?1.05:.9;
 };
 const human=()=>E.voice>=.22&&E.tone>=.1;
@@ -216,9 +216,9 @@ function wav(x){ // dùng khi bộ nén chưa tải xong
 // ---------- dịch ----------
 const ERR={bad_key:'Google không nhận khóa này. Hãy dán khóa khác.',rate_limited:'Đã chạm giới hạn miễn phí của Google. Chờ một phút, rồi bấm vào đây để dịch lại.',upstream_error:'Chưa dịch được. Kiểm tra mạng, rồi bấm vào đây để dịch lại.'};
 let warmAt=0;
-const BAN='3'; // phải trùng với tệp ban.txt và mọi chỗ ghi ?v=
+const BAN='4'; // phải trùng với tệp ban.txt và mọi chỗ ghi ?v=
 let moi='', awayAt=Date.now(), dm=null; // dm: phần gọi Google
-const dmP=import('./dich.js?v=3').then(m=>dm=m);dmP.catch(noop);
+const dmP=import('./dich.js?v=4').then(m=>dm=m);dmP.catch(noop);
 const warm=()=>{if(khoa&&Date.now()-warmAt>20000){warmAt=Date.now();dm?.warm(khoa)}};
 const banMoi=()=>fetch('ban.txt?'+Date.now(),{cache:'no-store'}).then(async r=>{if(r.ok){moi=(await r.text()).trim().slice(0,9);renew()}}).catch(noop);
 // Có bản mới thì tự tải lại khi đang nghỉ, mỗi bản chỉ thử một lần.
@@ -272,7 +272,7 @@ function pump(){
 }
 // Tắt micro và chuyển sang loa mất vài phần mười giây, nên làm luôn trong lúc bản dịch còn đang về.
 let pre=null, hold=0, holdT; // hold: đoạn dài được chia ra dịch trước, nhưng chỉ đọc khi người nói đã im đủ lâu
-const shut=async()=>{await micOff();if(phone){route('playback');await sleep(120)}};
+const shut=async()=>{await micOff();if(phone){route('playback');if(ctx&&ctx.state!=='closed')soon(ctx.resume(),600);await sleep(120)}};
 function early(t){if(!pre&&on&&performance.now()>=hold&&!speaking&&!hearing&&!muted&&turns.find(x=>x.say)===t)pre=shut()}
 async function speak(t,doubt){
   const n=++sayN;speaking=true;hearing=false;draw();
@@ -318,9 +318,13 @@ async function voiceOut(text,lang,n,ready){
 // - phiên không báo hết lượt mà gửi im lặng mãi, nên phải tự nhận ra lúc bản dịch đã đọc xong.
 const LIVE='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
 const lv={why:'',s:[],tai:null,t0:0,fail:0,hong:0,u:null,busy:false,nodes:[],im:0};
-let so=null;import('./so.js?v=3').then(m=>so=m).catch(noop);
-let toc='', dut=0; // đo thời gian từ lúc dứt lời tới lúc loa phát
-function kip(cach){if(!dut)return;toc=`Lần gần nhất: loa phát sau ${((performance.now()-dut)/1000).toFixed(1).replace('.',',')} giây kể từ lúc dứt lời (${cach}).`;dut=0}
+let so=null;import('./so.js?v=4').then(m=>so=m).catch(noop);
+let toc='', dut=0, moLai=0; // đo thời gian từ lúc dứt lời tới lúc loa phát
+const giay=x=>(Math.max(0,x)/1000).toFixed(1).replace('.',',');
+function kip(cach,u){
+  if(!dut)return;const n=performance.now(),k=u&&u.end?[`nhận ra nói xong ${giay(u.end-dut)}`,`tắt micro ${giay((u.tatMic||u.end)-u.end)}`,`chờ thêm Google ${giay(n-Math.max(u.tatMic||0,u.end))}`]:[cach];
+  toc=`Lần gần nhất: loa phát sau ${giay(n-dut)} giây kể từ lúc dứt lời (${k.join(', ')}).`;dut=0;
+}
 function liveNote(){
   $('khoaB').hidden=!!khoa;$('cu').hidden=!!khoa||!store.get('pd.khoa');$('khoaC').hidden=!khoa;$('tocS').textContent=[toc,lv.why&&`Dịch trong lúc nói chưa nối được: ${lv.why}`].filter(Boolean).join(' ');$('tocS').hidden=!$('tocS').textContent;
   $('liveS').textContent='Câu có con số hay tên thuốc được hai mô hình nghe riêng. Hai bên lệch nhau thì app dịch lại hoặc nhắc nói lại.';
@@ -392,8 +396,11 @@ function nghe2(s,m){
 }
 // Mỗi câu dùng một phiên chép lời mới, để chữ sót của câu trước không lẫn vào câu sau.
 function taiMoi(){const s=lv.tai;if(!s?.dung)return;lv.tai=null;try{s.w.close(1000)}catch{}dial()}
+// Gói tiếng đầu tiên thường có một đoạn lặng ở đầu, cắt đi cho loa phát ngay. Chừa 20 ms để không mất âm đầu.
+function gotDau(f){let i=0;while(i<f.length&&Math.abs(f[i])<.004)i++;return i<f.length?f.subarray(Math.max(0,i-480)):f}
 function begin(){
   taiMoi();
+  if(lv.im&&lv.u?.het){clearInterval(lv.im);lv.im=0} // câu trước đã ra trọn, dùng tiếp phiên cũ
   if(lv.im)moiLai(); // câu trước bị bỏ giữa chừng: mở phiên mới để đuôi câu đó không lẫn vào câu này
   lv.u={side:{},win:null,t:null,end:0,at:0,tai:'',tam:'',tat:false,xong:false};if(lv.tai)lv.tai.dung=true;for(const x of E.buf)tell(x);
 }
@@ -407,7 +414,7 @@ function got(s,m){
   for(const p of c.modelTurn?.parts||[])if(p.inlineData?.data){
     const b=Uint8Array.from(atob(p.inlineData.data),c=>c.charCodeAt(0)),v=new Int16Array(b.buffer,0,b.length>>1),f=new Float32Array(v.length);let q=0;for(let k=0;k<v.length;k++){f[k]=v[k]/32768;q+=f[k]*f[k]}
     // Bỏ các gói im lặng, chỉ giữ một gói để có chỗ ngắt tự nhiên.
-    if(Math.sqrt(q/v.length)>.0015){if(d.nghi&&d.pcm.length)d.pcm.push(d.nghi);d.nghi=null;d.pcm.push(f);d.im=0;u.at=performance.now()}else{d.nghi=f;d.im+=v.length/24000}
+    if(Math.sqrt(q/v.length)>.0015){if(d.nghi&&d.pcm.length)d.pcm.push(d.nghi);d.nghi=null;d.pcm.push(d.pcm.length?f:gotDau(f));d.im=0;u.at=performance.now()}else{d.nghi=f;d.im+=v.length/24000}
   }
   if(u.end&&(c.turnComplete||c.generationComplete))d.done=true;
   ve(u);
@@ -437,8 +444,12 @@ function ve(u){
 }
 // Bản dịch đã ra hết: sau khi dứt lời, Google gửi toàn im lặng. Bản dịch chưa có dấu chấm thì chờ lâu hơn, vì có thể còn đuôi câu.
 const du=u=>/[.!?。！？…]["'”’)]*$/.test(u.win.out.trim())?1.3:2.5;
+// Dịch xong từng câu một, đủ số câu so với bản chép lời thì chỉ cần nửa giây lặng là đọc hết. Chỗ ngắt dài nhất đo được giữa hai gói tiếng là 0,45 giây.
+const cau=x=>(x.trim().match(/[.!?。！？…]+["'”’)]*(?=\s|$)/g)||[]).length;
+const dem=x=>x.trim().split(/\s+/).length;
+const du2=u=>u.xong&&du(u)<2&&cau(u.win.out)>=cau(u.tai)&&dem(u.win.out)>=dem(u.tai)*(u.win.to==='vi'?.9:.55)&&(!so||!so.khac(u.win.src,u.tai,true))?.5:du(u);
 const ra=u=>u.end&&(u.win?u.win.done||u.win.im>=du(u)&&performance.now()-u.end>1200:performance.now()-u.end>5000);
-const over=u=>ra(u)||performance.now()-Math.max(u.at,u.end)>3500;
+const over=u=>ra(u)||u.end&&u.win&&u.win.pcm.length&&u.win.im>=du2(u)&&performance.now()-u.end>700||performance.now()-Math.max(u.at,u.end)>3500;
 function imLang(u){
   const t0=performance.now(),s0=lv.s;let k=0;clearInterval(lv.im);
   lv.im=setInterval(()=>{
@@ -453,7 +464,7 @@ function kiem(u,het){
   const w=u.win,x=daXong(u)?u.tai.trim():'';if(!so||!w)return null;
   if(!x&&phan(u)&&lv.tai?.ok&&performance.now()-u.end<1600)return'cho';
   if(x&&w.src.trim().split(/\s+/).length>3&&so.alike(w.src,x)<.35)return{bo:true};
-  const som=k=>k&&!het&&performance.now()-u.end<1200?'cho':k; // lời chép có khi về làm hai đợt
+  const som=k=>k&&!het&&performance.now()-u.end<(u.xong&&!u.tam?800:1200)?'cho':k; // lời chép có khi về làm hai đợt
   if(x&&so.khac(w.src,x,het)){xin(u);return som({lai:true})}
   if(!risky(u))return null;
   if(!x){if(lv.tai?.ok&&performance.now()-u.end<1600)return'cho';if(u.t&&!u.t.chua){u.t.chua=true;show(u.t)}return het?so.lech(w.out,w.src,w.from,w.to,true):null}
@@ -485,8 +496,8 @@ async function dichLai(u,mine){
 async function finish(u){
   const n=++sayN,mine=()=>n===sayN&&on,s0=lv.s;u.end=performance.now();for(const d of Object.values(u.side))d.im=0;lv.busy=true;draw();
   if(!u.tat||u.them)taiTat(u);imLang(u);
-  const quiet=shut(),qua=()=>performance.now()-u.end,co=()=>u.tai||u.tam||Object.values(u.side).some(d=>d.src||d.out);
-  let k=null;while(mine()&&lv.s===s0&&(k=kiem(u),!u.win?.pcm.length||k==='cho')&&qua()<(co()?4500:2200))await sleep(30);
+  const quiet=shut().then(()=>{u.tatMic=performance.now()}),qua=()=>performance.now()-u.end,co=()=>u.tai||u.tam||Object.values(u.side).some(d=>d.src||d.out);
+  let k=null;while(mine()&&lv.s===s0&&(k=kiem(u),!u.win?.pcm.length||k==='cho')&&qua()<(co()?4500:2200))await sleep(15);
   await quiet;if(!mine())return;if(k==='cho')k=null;u.phat=true;
   const w=u.win;
   if(w&&(w.pcm.length||w.out.trim())&&lv.s===s0){
@@ -504,13 +515,13 @@ async function finish(u){
   if(!mine())return kill(h);lv.busy=false;const t=u.t;if(lv.u===u)lv.u=null;
   u.bo=true;if(t)drop(t);h.on=true;turns.push(h);pre=Promise.resolve();settle(h);
 }
-async function endLive(u,mine){if(u.t)u.t.done=true;speaking=false;taiMoi();alive();draw();await sleep(150);if(!mine())return;if(!muted)micOn();else draw()}
+async function endLive(u,mine){if(u.t)u.t.done=true;speaking=false;taiMoi();alive();draw();await sleep(60);if(!mine())return;moLai=performance.now();if(!muted)micOn();else draw()}
 async function playPcm(u,mine){
   route('playback');if(!ctx||ctx.state==='closed'){ctx=new AC();node=null}if(ctx.state!=='running')await soon(ctx.resume(),600);
   const c=ctx,q=u.win.pcm;let at=c.currentTime+.04,i=0;
   while(mine()){
-    while(i<q.length){const x=q[i++],b=c.createBuffer(1,x.length,24000),k=c.createBufferSource();b.copyToChannel(x,0);k.buffer=b;k.connect(c.destination);at=Math.max(at,c.currentTime+.02);if(i===1)kip('dịch trong lúc nói');k.start(at);at+=b.duration;lv.nodes.push(k)}
-    if(over(u)&&c.currentTime>=at||c.state!=='running'&&performance.now()-u.end>60000)break;await sleep(30);
+    while(i<q.length){const x=q[i++],b=c.createBuffer(1,x.length,24000),k=c.createBufferSource();b.copyToChannel(x,0);k.buffer=b;k.connect(c.destination);at=Math.max(at,c.currentTime+.02);if(i===1)kip('dịch trong lúc nói',u);k.start(at);at+=b.duration;lv.nodes.push(k)}
+    if(over(u)&&c.currentTime>=at&&(u.het=u.win.im>=du2(u),true)||c.state!=='running'&&performance.now()-u.end>60000)break;await sleep(15);
   }
   if(!mine())for(const k of lv.nodes)try{k.stop()}catch{}
   lv.nodes=[];
